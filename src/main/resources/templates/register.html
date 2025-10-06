@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Register - Indian Trade Mart</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        .registration-message {
+            margin-bottom: 20px;
+            padding: 15px 20px;
+            border-radius: 8px;
+            border: none;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            font-size: 14px;
+            animation: slideDown 0.3s ease-out;
+        }
+
+        @keyframes slideDown {
+            from {
+                opacity: 0;
+                transform: translateY(-10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .alert-danger {
+            background: linear-gradient(135deg, #fee, #fdd);
+            color: #c33;
+            border-left: 4px solid #dc3545;
+        }
+
+        .alert-warning {
+            background: linear-gradient(135deg, #fff3cd, #ffeaa7);
+            color: #856404;
+            border-left: 4px solid #ffc107;
+        }
+
+        .alert-success {
+            background: linear-gradient(135deg, #d1e7dd, #b2dfdb);
+            color: #0f5132;
+            border-left: 4px solid #198754;
+        }
+
+        .card {
+            border: none;
+            border-radius: 15px;
+        }
+
+        .btn-primary {
+            border-radius: 8px;
+            font-weight: 500;
+        }
+
+        .form-control {
+            border-radius: 8px;
+            border: 1px solid #ddd;
+            padding: 12px 15px;
+        }
+
+        .form-control:focus {
+            box-shadow: 0 0 0 0.2rem rgba(0,123,255,.25);
+            border-color: #007bff;
+        }
+    </style>
+</head>
+<body class="bg-light">
+    <div class="container py-5">
+        <div class="row justify-content-center">
+            <div class="col-md-6 col-lg-5">
+                <div class="card shadow">
+                    <div class="card-body p-5">
+                        <h2 class="text-center mb-4">Create User Account</h2>
+                        <p class="text-center text-muted mb-4">Join as a buyer in our B2B marketplace</p>
+                        
+                        <!-- Messages will be inserted here by JavaScript -->
+                        
+                        <form id="registrationForm">
+                            <div class="mb-3">
+                                <label for="name" class="form-label">Full Name</label>
+                                <input type="text" class="form-control" id="name" name="name" required>
+                            </div>
+                            
+                            <div class="mb-3">
+                                <label for="email" class="form-label">Email Address</label>
+                                <input type="email" class="form-control" id="email" name="email" required>
+                            </div>
+                            
+                            <div class="mb-3">
+                                <label for="phone" class="form-label">Phone Number</label>
+                                <input type="tel" class="form-control" id="phone" name="phone">
+                            </div>
+                            
+                            <div class="mb-3">
+                                <label for="password" class="form-label">Password</label>
+                                <input type="password" class="form-control" id="password" name="password" required>
+                            </div>
+                            
+                            <div class="mb-3">
+                                <label for="confirmPassword" class="form-label">Confirm Password</label>
+                                <input type="password" class="form-control" id="confirmPassword" name="confirmPassword" required>
+                            </div>
+                            
+                            <button type="submit" class="btn btn-primary w-100 py-2">
+                                <i class="fas fa-user-plus me-2"></i>
+                                Create User Account
+                            </button>
+                        </form>
+                        
+                        <div class="text-center mt-4">
+                            <p class="mb-0">Already have an account? <a href="/login" class="text-primary">Sign in</a></p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ========== REGISTRATION FIX SCRIPT ==========
+        // Updated Registration Form Handler
+        async function handleRegistration(formData) {
+            try {
+                // Show loading state
+                const submitButton = document.querySelector('button[type="submit"]');
+                const originalText = submitButton.textContent;
+                submitButton.disabled = true;
+                submitButton.textContent = 'Creating Account...';
+
+                // Make API call to backend
+                const response = await fetch('/auth/register', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        name: formData.name || '',
+                        email: formData.email,
+                        phone: formData.phone || '',
+                        password: formData.password,
+                        confirmPassword: formData.confirmPassword || formData.password,
+                        role: 'user'
+                    })
+                });
+
+                const result = await response.json();
+                console.log('🔍 Backend Response:', result);
+                
+                // Handle different response statuses from backend
+                switch(result.status) {
+                    case 'SUCCESS':
+                        // New user registered successfully - redirect to OTP verification
+                        console.log('✅ Registration successful, redirecting to OTP verification');
+                        showSuccessMessage('Registration successful! Redirecting to verify your email...');
+                        setTimeout(() => {
+                            window.location.href = `/verify-otp?email=${encodeURIComponent(formData.email)}`;
+                        }, 1500);
+                        break;
+
+                    case 'EMAIL_ALREADY_REGISTERED':
+                        // User already exists and is verified - redirect to login
+                        console.log('⚠️ Email already registered and verified');
+                        showWarningMessage('This email is already registered and verified. Redirecting to login...', true);
+                        setTimeout(() => {
+                            window.location.href = '/login';
+                        }, 3000);
+                        break;
+
+                    case 'USER_EXISTS_NOT_VERIFIED':
+                        // User exists but not verified - redirect to OTP verification  
+                        console.log('📧 User exists but not verified, OTP resent');
+                        showSuccessMessage('Account found but not verified. New OTP sent to your email. Redirecting...', true);
+                        setTimeout(() => {
+                            window.location.href = `/verify-otp?email=${encodeURIComponent(formData.email)}`;
+                        }, 2000);
+                        break;
+
+                    case 'ERROR':
+                    default:
+                        // Registration failed
+                        console.error('❌ Registration failed:', result.message);
+                        showErrorMessage(result.message || 'Registration failed. Please try again.');
+                        break;
+                }
+
+            } catch (error) {
+                console.error('❌ Network Error:', error);
+                showErrorMessage('Network error. Please check your connection and try again.');
+            } finally {
+                // Reset button state
+                const submitButton = document.querySelector('button[type="submit"]');
+                if (submitButton) {
+                    submitButton.disabled = false;
+                    submitButton.textContent = 'Create User Account';
+                }
+            }
+        }
+
+        // Helper Functions for Messages
+        function showErrorMessage(message) {
+            removeExistingMessages();
+            
+            const messageDiv = document.createElement('div');
+            messageDiv.className = 'alert alert-danger registration-message';
+            messageDiv.innerHTML = `
+                <div class="d-flex align-items-center">
+                    <i class="fas fa-exclamation-circle me-2"></i>
+                    <span>${message}</span>
+                </div>
+            `;
+            
+            insertMessage(messageDiv);
+            setTimeout(() => messageDiv.remove(), 5000);
+        }
+
+        function showWarningMessage(message, isRedirecting = false) {
+            removeExistingMessages();
+            
+            const messageDiv = document.createElement('div');
+            messageDiv.className = 'alert alert-warning registration-message';
+            messageDiv.innerHTML = `
+                <div class="d-flex align-items-center">
+                    <i class="fas fa-exclamation-triangle me-2"></i>
+                    <span>${message}</span>
+                </div>
+            `;
+            
+            insertMessage(messageDiv);
+            if (!isRedirecting) {
+                setTimeout(() => messageDiv.remove(), 5000);
+            }
+        }
+
+        function showSuccessMessage(message, isRedirecting = false) {
+            removeExistingMessages();
+            
+            const messageDiv = document.createElement('div');
+            messageDiv.className = 'alert alert-success registration-message';
+            messageDiv.innerHTML = `
+                <div class="d-flex align-items-center">
+                    <i class="fas fa-check-circle me-2"></i>
+                    <span>${message}</span>
+                </div>
+            `;
+            
+            insertMessage(messageDiv);
+            if (!isRedirecting) {
+                setTimeout(() => messageDiv.remove(), 5000);
+            }
+        }
+
+        function insertMessage(messageDiv) {
+            const form = document.querySelector('form');
+            if (form && form.parentNode) {
+                form.parentNode.insertBefore(messageDiv, form);
+            }
+        }
+
+        function removeExistingMessages() {
+            const existingMessages = document.querySelectorAll('.registration-message');
+            existingMessages.forEach(msg => msg.remove());
+        }
+
+        // Form Event Listener
+        document.addEventListener('DOMContentLoaded', function() {
+            const registrationForm = document.getElementById('registrationForm');
+            
+            if (registrationForm) {
+                registrationForm.addEventListener('submit', async function(e) {
+                    e.preventDefault();
+                    console.log('📝 Form submission intercepted');
+                    
+                    // Get form data
+                    const formData = {
+                        name: document.getElementById('name').value.trim(),
+                        email: document.getElementById('email').value.trim(),
+                        phone: document.getElementById('phone').value.trim(),
+                        password: document.getElementById('password').value,
+                        confirmPassword: document.getElementById('confirmPassword').value
+                    };
+                    
+                    console.log('📋 Form data collected:', {
+                        name: formData.name,
+                        email: formData.email,
+                        phone: formData.phone,
+                        hasPassword: !!formData.password,
+                        hasConfirmPassword: !!formData.confirmPassword
+                    });
+                    
+                    // Basic validation
+                    if (!formData.name || !formData.email || !formData.password) {
+                        showErrorMessage('Please fill in all required fields.');
+                        return;
+                    }
+                    
+                    if (formData.password !== formData.confirmPassword) {
+                        showErrorMessage('Passwords do not match.');
+                        return;
+                    }
+                    
+                    if (formData.password.length < 6) {
+                        showErrorMessage('Password must be at least 6 characters long.');
+                        return;
+                    }
+                    
+                    // Handle registration
+                    await handleRegistration(formData);
+                });
+                
+                console.log('✅ Registration form handler attached');
+            }
+        });
+
+        console.log('🚀 Registration fix script loaded successfully!');
+    </script>
+</body>
+</html>
