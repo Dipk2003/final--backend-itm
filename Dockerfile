@@ -1,62 +1,60 @@
 # =============================================================================
-# Indian Trade Mart Backend - Render Deployment Dockerfile
+# Indian Trade Mart Backend - AWS Production Deployment Dockerfile
 # =============================================================================
 # Stage 1: Build the application
 # =============================================================================
-FROM maven:3.9.4-eclipse-temurin-21 as builder
+FROM maven:3.9.4-eclipse-temurin-21-alpine as builder
 
 # Set working directory
 WORKDIR /app
 
 # Copy pom.xml and download dependencies (for better caching)
 COPY pom.xml .
-RUN mvn dependency:go-offline -B
+COPY mvnw .
+COPY .mvn .mvn
+RUN ./mvnw dependency:go-offline -B
 
 # Copy source code
 COPY src ./src
 
-# Build the application for minimal memory usage
-RUN mvn clean package -DskipTests -Dspring.profiles.active=minimal
+# Build the application for production
+RUN ./mvnw clean package -DskipTests -Dspring.profiles.active=prod
 
 # =============================================================================
 # Stage 2: Runtime image
 # =============================================================================
-FROM eclipse-temurin:21-jre-jammy
+FROM eclipse-temurin:21-jre-alpine
 
 # Install required packages
-RUN apt-get update && apt-get install -y \
-    curl \
-    netcat-traditional \
-    && rm -rf /var/lib/apt/lists/*
+RUN apk add --no-cache curl wget netcat-openbsd
 
 # Create application user
-RUN useradd -m -u 1001 -s /bin/sh appuser
+RUN addgroup -g 1001 -S appgroup && \
+    adduser -S appuser -u 1001 -G appgroup
 
 # Set working directory
 WORKDIR /app
 
 # Create necessary directories
 RUN mkdir -p /app/logs /app/uploads && \
-    chown -R appuser:appuser /app
+    chown -R appuser:appgroup /app
 
-# Copy the built JAR from builder stage and startup script
+# Copy the built JAR from builder stage
 COPY --from=builder /app/target/*.jar app.jar
-COPY render-start.sh render-start.sh
 
-# Make startup script executable and switch to non-root user
-RUN chmod +x render-start.sh
+# Switch to non-root user
 USER appuser
 
-# Expose port - Render assigns PORT dynamically
+# Expose port
 EXPOSE 8080
 
-# Set environment variables optimized for Render free tier
-ENV SPRING_PROFILES_ACTIVE=minimal
-ENV JAVA_OPTS="-Xmx200m -Xms32m -XX:+UseSerialGC -XX:MaxDirectMemorySize=32m -XX:MaxMetaspaceSize=128m -XX:CompressedClassSpaceSize=32m -XX:ReservedCodeCacheSize=32m -XX:+UseCompressedOops -XX:+UseCompressedClassPointers -Djava.awt.headless=true -XX:+TieredCompilation -XX:TieredStopAtLevel=1 -Dspring.jmx.enabled=false -Dfile.encoding=UTF-8 -Djava.security.egd=file:/dev/./urandom"
+# Set environment variables optimized for AWS production
+ENV SPRING_PROFILES_ACTIVE=prod
+ENV JAVA_OPTS="-Xms512m -Xmx1024m -XX:+UseG1GC -XX:MaxGCPauseMillis=200 -XX:+UseCompressedOops -XX:+UseCompressedClassPointers -Djava.awt.headless=true -Dfile.encoding=UTF-8 -Djava.security.egd=file:/dev/./urandom -XX:+UnlockExperimentalVMOptions -XX:+UseCGroupMemoryLimitForHeap"
 
-# Health check using PORT environment variable
-HEALTHCHECK --interval=30s --timeout=10s --start-period=60s --retries=3 \
-    CMD curl -f http://localhost:${PORT:-8080}/actuator/health || exit 1
+# Health check
+HEALTHCHECK --interval=30s --timeout=30s --start-period=60s --retries=3 \
+    CMD wget --no-verbose --tries=1 --spider http://localhost:8080/actuator/health || exit 1
 
-# Use the optimized startup script for Render deployment
-CMD ["./render-start.sh"]
+# Start the application
+ENTRYPOINT ["sh", "-c", "java $JAVA_OPTS -jar app.jar"]

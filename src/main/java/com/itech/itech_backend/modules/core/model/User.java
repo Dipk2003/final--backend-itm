@@ -80,7 +80,7 @@ public class User {
     
     // Enums
     public enum UserRole {
-        BUYER, SELLER, ADMIN, SUPPORT, CTO, DATA_ENTRY
+        BUYER, SELLER, VENDOR, ADMIN, SUPPORT, CTO, DATA_ENTRY, EMPLOYEE, MANAGER, TEAM_LEAD, HR
     }
     
     // Helper methods

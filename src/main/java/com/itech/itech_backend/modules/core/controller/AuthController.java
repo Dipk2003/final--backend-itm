@@ -190,6 +190,38 @@ public class AuthController {
         }
     }
     
+    // Employee registration
+    @PostMapping("/employee/register")
+    public String employeeRegister(@RequestBody RegisterRequestDto dto) {
+        System.out.println("🔍 Employee registration request received:");
+        System.out.println("🔍 Name: '" + dto.getName() + "'");
+        System.out.println("🔍 Email: '" + dto.getEmail() + "'");
+        System.out.println("🔍 Phone: '" + dto.getPhone() + "'");
+        System.out.println("🔍 Password: " + (dto.getPassword() != null ? "[PROVIDED]" : "[NULL]"));
+        
+        // Validate required fields
+        if (dto.getEmail() == null || dto.getEmail().trim().isEmpty()) {
+            return "Email is required";
+        }
+        if (dto.getPassword() == null || dto.getPassword().trim().isEmpty()) {
+            return "Password is required";
+        }
+        
+        dto.setRole("EMPLOYEE");
+        dto.setUserType("employee");
+        
+        try {
+            return unifiedAuthService.register(dto);
+        } catch (RuntimeException e) {
+            if ("EMAIL_ALREADY_EXISTS".equals(e.getMessage())) {
+                System.out.println("❌ Employee registration failed - email already exists: " + dto.getEmail());
+                return "This email is already registered. Please login instead or use a different email address.";
+            }
+            // Re-throw other exceptions
+            throw e;
+        }
+    }
+    
     // Data Entry registration
     @PostMapping("/data-entry/register")
     public String dataEntryRegister(@RequestBody RegisterRequestDto dto) {
